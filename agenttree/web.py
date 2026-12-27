@@ -1,9 +1,11 @@
 """The host's web server: the page, its data and the endpoint for reports."""
+import errno
 import http.cookies
 import json
 import os
 import socket
 import socketserver
+import sys
 import threading
 import urllib.parse
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -144,6 +146,9 @@ class Server(ThreadingHTTPServer):
         super().__init__((address, port), handler)
 
     def server_bind(self):
+        # With address reuse, macOS lets one copy listen on 127.0.0.1 and another on all addresses.
+        if sys.platform == "darwin" and accepts_connections(self.server_address[1]):
+            raise OSError(errno.EADDRINUSE, os.strerror(errno.EADDRINUSE))
         if WINDOWS:
             self.socket.setsockopt(socket.SOL_SOCKET, socket.SO_EXCLUSIVEADDRUSE, 1)
         if self.address_family == socket.AF_INET6:
@@ -160,6 +165,17 @@ def serve(address, port, handler):
     server = Server(address, port, handler)
     threading.Thread(target=server.serve_forever, daemon=True).start()
     return server
+
+
+def accepts_connections(port):
+    """Check for a server on this port of this machine. Port 0 stands for any free port."""
+    if not port:
+        return False
+    try:
+        socket.create_connection(("127.0.0.1", port), timeout=1).close()
+    except OSError:
+        return False
+    return True
 
 
 def port_in_use(port):

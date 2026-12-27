@@ -202,10 +202,12 @@ class HostTest(TestCase):
         self.assertEqual(request(self.port, "POST", "/api/other", {})[0], 404)
 
     def test_port_cannot_be_shared(self):
-        for address in ("127.0.0.1", ""):
-            with self.assertRaises(OSError):
-                serve(address, self.port, BaseHTTPRequestHandler)
-        self.assertTrue(port_in_use(self.port))
+        everywhere = self.start_server(BaseHTTPRequestHandler, address="").server_port
+        for port in (self.port, everywhere):
+            for address in ("127.0.0.1", ""):
+                with self.subTest(port=port, address=address), self.assertRaises(OSError):
+                    serve(address, port, BaseHTTPRequestHandler)
+            self.assertTrue(port_in_use(port))
         self.assertFalse(port_in_use(0))
 
     def test_host_answers_on_every_address(self):
