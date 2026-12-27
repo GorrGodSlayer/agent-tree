@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="color-scheme" content="light dark">
+  <title>Agent Tree</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M4 2v10h6M4 6h6' fill='none' stroke='%230a7d5a' stroke-width='2'/%3E%3Ccircle cx='12' cy='6' r='2' fill='%230a7d5a'/%3E%3Ccircle cx='12' cy='12' r='2' fill='%230a7d5a'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="style.css">
+  <script src="app.js" defer></script>
+</head>
+<body>
+  <header id="bar">
+    <h1>Agent Tree</h1>
+    <div id="summary"></div>
+    <label id="filter"><input type="checkbox" id="show-finished"> Show finished</label>
+  </header>
+  <p id="announcement" class="visually-hidden" role="status"></p>
+  <p id="banner" role="alert" hidden></p>
+
+  <form id="sign-in" hidden>
+    <h2>Sign in</h2>
+    <p>Run <code>python agent_tree.py link</code> on the host to get the key. Each browser needs it once.</p>
+    <label for="key">Key</label>
+    <input id="key" type="password" autocomplete="current-password" aria-describedby="sign-in-error" required>
+    <p id="sign-in-error" role="alert"></p>
+    <button type="submit" class="button primary">Sign in</button>
+  </form>
+
+  <div id="layout">
+    <main>
+      <div class="columns" aria-hidden="true">
+        <span></span><span>Agent</span><span>Model</span><span>Tokens</span><span>Time</span>
+      </div>
+      <div id="loading">
+        <p class="visually-hidden">Loading</p>
+        <span></span><span></span><span></span><span></span>
+      </div>
+      <ul id="tree" role="tree" aria-label="Machines and agents"></ul>
+      <p id="hint" hidden>To add another machine, run <code>python agent_tree.py link</code> here. It prints the command to use there.</p>
+    </main>
+
+    <aside id="detail" aria-labelledby="detail-name" hidden>
+      <div class="detail-head">
+        <h2 id="detail-name"></h2>
+        <button id="close" type="button" class="button">Close</button>
+      </div>
+      <dl id="facts"></dl>
+      <section id="task">
+        <h3>Task</h3>
+        <p id="task-text"></p>
+        <button id="task-toggle" type="button" class="link" aria-expanded="false">Show all</button>
+      </section>
+      <h3>Activity</h3>
+      <ol id="log"></ol>
+    </aside>
+  </div>
+</body>
+</html>
