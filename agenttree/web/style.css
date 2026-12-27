@@ -8,6 +8,7 @@
   --line: #c9d3da;
   --rail: #a3b2bd;
   --control: #6a7a86;
+  --usage: #3a6b96;
   --live: #0a7552;
   --attention: #9a4600;
   --attention-surface: #fbe6d0;
@@ -36,6 +37,7 @@
     --line: #33424f;
     --rail: #4d6070;
     --control: #7d909f;
+    --usage: #78addb;
     --live: #4fc793;
     --attention: #ffb566;
     --attention-surface: #432f19;
@@ -467,9 +469,63 @@ li[aria-expanded="false"] > .row > .fold::before {
   color: var(--muted);
 }
 
+/* Machines have no model, tokens or time, so their resources can use the whole row. */
+.machine > .row .body {
+  grid-column: 2 / -1;
+  padding-right: 0;
+}
+
+.machine > .row :is(.model, .tokens, .time) {
+  display: none;
+}
+
 .server > .row .name,
 .model-node > .row .name {
   font-weight: 400;
+}
+
+.meters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 20px;
+  padding: 4px 0 0 18px;
+  color: var(--muted);
+}
+
+.meter {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  white-space: nowrap;
+}
+
+.track {
+  width: 48px;
+  height: 4px;
+  overflow: hidden;
+  border-radius: 2px;
+  background: color-mix(in srgb, var(--usage) 25%, transparent);
+}
+
+.fill {
+  height: 100%;
+  background: var(--usage);
+  transform-origin: left;
+  transition: transform 200ms ease-out;
+}
+
+.meter .value {
+  min-width: 4ch;
+  font-variant-numeric: tabular-nums;
+}
+
+.meter.high .value {
+  color: var(--attention);
+  font-weight: 600;
+}
+
+.meter.high .fill {
+  background: var(--attention);
 }
 
 /* Status marks differ in shape as well as color. */
@@ -683,6 +739,87 @@ h2 {
 
 #log .failed {
   color: var(--error);
+}
+
+/* Resource charts */
+
+#usage-time {
+  color: var(--muted);
+  font-weight: 400;
+}
+
+#charts {
+  display: grid;
+  gap: 16px;
+  cursor: crosshair;
+  touch-action: pan-y;
+}
+
+.chart-head {
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+  margin-bottom: 4px;
+}
+
+.chart-head .label {
+  overflow: hidden;
+  color: var(--muted);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.chart-head .value {
+  flex: none;
+  font-variant-numeric: tabular-nums;
+}
+
+.plot {
+  position: relative;
+  height: 44px;
+  border-block: 1px solid var(--line);
+}
+
+.plot svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+
+.plot .area {
+  fill: var(--usage);
+  fill-opacity: 0.12;
+}
+
+.plot .line {
+  fill: none;
+  stroke: var(--usage);
+  stroke-linejoin: round;
+  stroke-width: 2;
+  vector-effect: non-scaling-stroke;
+}
+
+.crosshair {
+  position: absolute;
+  inset-block: 0;
+  width: 1px;
+  background: var(--control);
+}
+
+.point {
+  position: absolute;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--usage);
+  box-shadow: 0 0 0 2px var(--surface);
+  transform: translate(-50%, -50%);
+}
+
+#detail-message {
+  margin-top: 24px;
+  color: var(--muted);
 }
 
 /* Sign in */

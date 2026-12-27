@@ -51,6 +51,7 @@ def load_settings(store):
         "proxy": {},
         "model_servers": [],
         "claude_dirs": [],
+        "gpu": True,
     }
     return {**defaults, **store.load("settings.json")}
 

@@ -12,8 +12,16 @@ from agenttree.machine import Machine
 from agenttree.models import Probe, probe_ollama
 from agenttree.recorder import Recorder
 from agenttree.reporter import Refused, Reporter
+from agenttree.resources import ResourceMonitor
 from agenttree.settings import Store
-from agenttree.web import network_address, port_in_use, serve, web_handler
+from agenttree.web import (
+    FILES,
+    WEB_FOLDER,
+    network_address,
+    port_in_use,
+    serve,
+    web_handler,
+)
 from support import TestCase, request, user_row
 
 KEY = "right-key"
@@ -51,7 +59,8 @@ class HostTest(TestCase):
         with open(os.path.join(project, f"{name}-task.jsonl"), "w") as file:
             file.write(json.dumps(user_row(f"Work on {name}", 5)) + "\n")
         probe = Probe({"http://127.0.0.1:9": probe_ollama})
-        return Machine(f"id-{name}", name, ClaudeSource([folder]), probe, Recorder())
+        claude = ClaudeSource([folder])
+        return Machine(f"id-{name}", name, claude, probe, Recorder(), ResourceMonitor())
 
     def reporter(self, name, key=KEY):
         return Reporter(self.make_machine(name), self.url, key)
@@ -92,6 +101,21 @@ class HostTest(TestCase):
         _, log = self.get(path)
         self.assertEqual(log["events"][0]["text"], "Work on lab")
 
+    def test_resources_of_every_machine(self):
+        lab = self.make_machine("lab")
+        for machine in (self.machine, lab):
+            machine.resources.sample()
+        reporter = Reporter(lab, self.url, KEY)
+        reporter.send()
+        machines = self.machines()
+        self.assertEqual(machines["desk"]["resources"], self.machine.resources.latest())
+        self.assertEqual(machines["lab"]["resources"], lab.resources.latest())
+
+        path = "/api/events?machine=id-lab&id=machine"
+        self.assertEqual(self.get(path), (200, {"events": None}))
+        reporter.send(reporter.send()["want"])
+        self.assertEqual(self.get(path), (200, {"events": lab.resources.recent()}))
+
     def test_activity_log_of_the_host(self):
         _, log = self.get("/api/events?machine=id-desk&id=desk-task")
         self.assertEqual(log["events"][0]["text"], "Work on desk")
@@ -127,6 +151,12 @@ class HostTest(TestCase):
         for broken in (b"junk", gzip.compress(b"[]"), gzip.compress(b'{"id": 1}')):
             self.assertEqual(status(repr(time.time()), broken), 400)
 
+        # Reports without resources come from older versions and are accepted.
+        samples = ((None, 200), ({"gpus": []}, 200), ({}, 400), ([], 400))
+        for seconds, (resources, expected) in enumerate(samples, 1):
+            body = gzip.compress(json.dumps({**report, "resources": resources}).encode())
+            self.assertEqual(status(repr(time.time() + seconds), body), expected)
+
     def test_host_cannot_report_to_itself(self):
         with self.assertRaisesRegex(Refused, "host itself"):
             Reporter(self.machine, self.url, KEY).send()
@@ -137,11 +167,12 @@ class HostTest(TestCase):
             Reporter(self.machine, f"http://127.0.0.1:{port}", KEY).send()
 
     def test_page_loads_without_signing_in(self):
-        expected = {"/": b"<!DOCTYPE html>", "/app.js": b'"use strict"', "/style.css": b":root"}
-        for path, start in expected.items():
+        for path, (name, _) in FILES.items():
             status, data = request(self.port, "GET", path)
             self.assertEqual(status, 200)
-            self.assertTrue(data.startswith(start), path)
+            with open(os.path.join(WEB_FOLDER, name), "rb") as file:
+                self.assertEqual(data, file.read())
+        self.assertEqual(sorted(os.listdir(WEB_FOLDER)), sorted(name for name, _ in FILES.values()))
 
     def test_data_needs_signing_in(self):
         for cookie in ("", "agent_tree=guess", f"agent_tree={KEY}"):

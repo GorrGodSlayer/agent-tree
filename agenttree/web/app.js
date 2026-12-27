@@ -1,4 +1,5 @@
-"use strict";
+import { clockTime, compactNumber, duration, element, setText } from "./common.js";
+import { describeUsage, renderCharts, renderMeters } from "./usage.js";
 
 const POLL_MS = 2000;
 const POLL_HIDDEN_MS = 8000;
@@ -45,32 +46,6 @@ function savePreference(name, value) {
   }
 }
 
-function element(tag, className, text) {
-  const node = document.createElement(tag);
-  if (className) node.className = className;
-  if (text !== undefined) node.textContent = text;
-  return node;
-}
-
-function setText(node, text) {
-  if (node.textContent !== text) node.textContent = text;
-}
-
-function duration(seconds) {
-  const s = Math.max(0, Math.round(seconds));
-  if (s < 60) return `${s}s`;
-  if (s < 3600) return `${Math.floor(s / 60)}m`;
-  if (s < 86400) return `${Math.floor(s / 3600)}h ${Math.floor((s % 3600) / 60)}m`;
-  const days = Math.floor(s / 86400);
-  return days === 1 ? "1 day" : `${days} days`;
-}
-
-function compactNumber(n) {
-  if (n >= 1e6) return `${(n / 1e6).toFixed(1)}M`;
-  if (n >= 1e3) return `${Math.round(n / 1e3)}k`;
-  return String(n);
-}
-
 function modelName(id) {
   const match = /^claude-([a-z]+)-(\d+)(?:-(\d{1,2}))?(?:-|$)/.exec(id || "");
   if (!match) return id || "";
@@ -92,6 +67,7 @@ function age(machine, timestamp) {
 
 const childrenOf = (node) => node.children || [];
 const isAgent = (node) => Boolean(node.doing);
+const isMachine = (node) => node.kind === "machine";
 const isActive = (node) => node.status === "working" || node.status === "needs_you";
 const isFinished = (node) => node.status === "done" || node.status === "ended";
 const isLive = (node) => isActive(node) || childrenOf(node).some(isLive);
@@ -156,8 +132,9 @@ function createRow(key) {
 
   const step = element("div", "step");
   const doing = element("div", "doing");
+  const meters = element("div", "meters");
   const body = element("div", "body");
-  body.append(nameLine, step, doing);
+  body.append(nameLine, step, doing, meters);
 
   const model = element("span", "model");
   const tokens = element("span", "tokens");
@@ -168,7 +145,7 @@ function createRow(key) {
   const group = element("ul");
   group.setAttribute("role", "group");
   item.append(row, group);
-  return { item, mark, name, badge, note, step, doing, model, tokens, time, group };
+  return { item, mark, name, badge, note, step, doing, meters, model, tokens, time, group };
 }
 
 function placeRows(list, keys) {
@@ -240,6 +217,8 @@ function renderNode(machine, node, seen) {
   row.step.hidden = !(node.step && isActive(node));
   if (node.step) setText(row.step, `Step ${node.step.n} of ${node.step.of}: ${node.step.text}`);
   renderActivity(row, node, machine);
+  const usage = isMachine(node) ? machine.resources : null;
+  renderMeters(row.meters, usage);
 
   const isConversation = node.kind === "conversation";
   setText(row.model, isAgent(node) && !isConversation ? modelName(node.model) : "");
@@ -248,8 +227,8 @@ function renderNode(machine, node, seen) {
   renderTime(row);
 
   const status = STATUS_LABELS[node.status];
-  const label = [node.name, isAgent(node) && status, row.doing.textContent].filter(Boolean).join(", ");
-  row.item.setAttribute("aria-label", label);
+  const label = [node.name, isAgent(node) && status, row.doing.textContent, describeUsage(usage)];
+  row.item.setAttribute("aria-label", label.filter(Boolean).join(", "));
 
   const childKeys = isOpen ? visible.map((child) => renderNode(machine, child, seen)) : [];
   row.group.hidden = !isOpen;
@@ -361,7 +340,7 @@ function toggleFold(key, open = collapsed.has(key)) {
 
 function activate(key) {
   const { node, item } = rows.get(key);
-  if (isAgent(node)) select(key === selectedKey ? null : key);
+  if (isAgent(node) || isMachine(node)) select(key === selectedKey ? null : key);
   else if (item.hasAttribute("aria-expanded")) toggleFold(key);
 }
 
@@ -426,11 +405,13 @@ function select(key) {
   selectedKey = key;
   logSignature = "";
   byId("log").replaceChildren();
+  byId("charts").replaceChildren();
+  byId("detail-message").hidden = true;
   byId("task-text").textContent = "";
   byId("detail").scrollTop = 0;
   render();
   if (key) {
-    loadLog();
+    loadDetail();
     if (narrowScreen.matches) byId("close").focus();
   } else {
     focusRow(previous);
@@ -453,8 +434,28 @@ function renderDetail() {
   if (!found) return;
   const { node, machine } = found;
   setText(byId("detail-name"), node.name);
+  byId("usage").hidden = !isMachine(node) || !machine.resources;
+  byId("activity").hidden = isMachine(node);
+  renderFacts(isMachine(node) ? machineFacts(machine) : agentFacts(node, machine));
+  renderTask(node.prompt || "");
+}
 
-  const facts = [
+function machineFacts(machine) {
+  const agents = { sessions: machine.claude.length, working: 0 };
+  walk((owner, node) => {
+    if (owner === machine && isAgent(node) && node.status === "working") agents.working += 1;
+  });
+  return [
+    ["Status", machine.online ? "Reporting" : "Not reporting"],
+    ["Last heard", !machine.online && `${duration(machine.silent)} ago`],
+    ["System", SYSTEMS[machine.os] || machine.os],
+    ["Sessions", machine.online && String(agents.sessions)],
+    ["Working", machine.online && (agents.working === 1 ? "1 agent" : `${agents.working} agents`)],
+  ];
+}
+
+function agentFacts(node, machine) {
+  return [
     ["Status", STATUS_LABELS[node.status]],
     ["Machine", machine.name],
     ["Folder", shortPath(node.cwd), node.cwd],
@@ -464,8 +465,11 @@ function renderDetail() {
     ["Requests", node.requests],
     ["Written", node.out && `${compactNumber(node.out)} tokens`],
     ["Context", node.context && `${compactNumber(node.context)} tokens`],
-  ].filter(([, value]) => value);
+  ];
+}
 
+function renderFacts(allFacts) {
+  const facts = allFacts.filter(([, value]) => value);
   const list = byId("facts");
   const signature = JSON.stringify(facts);
   if (list.dataset.signature !== signature) {
@@ -478,7 +482,6 @@ function renderDetail() {
       }),
     );
   }
-  renderTask(node.prompt || "");
 }
 
 function renderTask(text) {
@@ -497,16 +500,6 @@ function toggleTask() {
   const isClamped = byId("task-text").classList.toggle("clamped");
   byId("task-toggle").setAttribute("aria-expanded", !isClamped);
   byId("task-toggle").textContent = isClamped ? "Show all" : "Show less";
-}
-
-function clockTime(timestamp) {
-  if (!timestamp) return "";
-  return new Date(timestamp * 1000).toLocaleTimeString([], {
-    hour: "2-digit",
-    minute: "2-digit",
-    second: "2-digit",
-    hourCycle: "h23",
-  });
 }
 
 function eventLine(event, status) {
@@ -568,23 +561,36 @@ function renderLog(events) {
   }
 }
 
-async function loadLog() {
+function renderDetailData(events) {
+  byId("detail-message").hidden = true;
+  if (isMachine(findNode(selectedKey).node)) {
+    logSignature = selectedKey;
+    renderCharts(byId("charts"), byId("usage-time"), events);
+  } else {
+    renderLog(events);
+  }
+}
+
+async function loadDetail() {
   const key = selectedKey;
-  if (!key) return;
+  const selected = findNode(key);
+  // Offline machines, and those running an older version, have no resources to show.
+  if (!selected || (isMachine(selected.node) && !selected.machine.resources)) return;
   const separator = key.indexOf("|");
   const query = new URLSearchParams({ machine: key.slice(0, separator), id: key.slice(separator + 1) });
   try {
     const response = await fetch(`api/events?${query}`);
     if (key !== selectedKey || !response.ok) return;
     const { events } = await response.json();
+    if (key !== selectedKey || !findNode(key)) return;
     if (events) {
-      renderLog(events);
+      renderDetailData(events);
     } else if (!logSignature) {
-      // The host has to request the log from the other machine first.
-      const name = findNode(key)?.machine.name || "the other machine";
-      byId("log").replaceChildren(element("li", "message", `Asking ${name}…`));
+      // The host has to request this from the other machine first.
+      setText(byId("detail-message"), `Asking ${findNode(key).machine.name}…`);
+      byId("detail-message").hidden = false;
       setTimeout(() => {
-        if (key === selectedKey && !logSignature) loadLog();
+        if (key === selectedKey && !logSignature) loadDetail();
       }, 700);
     }
   } catch {
@@ -663,7 +669,7 @@ async function poll() {
   machines = latest;
   receivedAt = Date.now();
   render();
-  loadLog();
+  loadDetail();
 }
 
 async function start() {

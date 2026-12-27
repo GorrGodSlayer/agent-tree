@@ -7,7 +7,7 @@
   <title>Agent Tree</title>
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M4 2v10h6M4 6h6' fill='none' stroke='%230a7d5a' stroke-width='2'/%3E%3Ccircle cx='12' cy='6' r='2' fill='%230a7d5a'/%3E%3Ccircle cx='12' cy='12' r='2' fill='%230a7d5a'/%3E%3C/svg%3E">
   <link rel="stylesheet" href="style.css">
-  <script src="app.js" defer></script>
+  <script type="module" src="app.js"></script>
 </head>
 <body>
   <header id="bar">
@@ -51,8 +51,15 @@
         <p id="task-text"></p>
         <button id="task-toggle" type="button" class="link" aria-expanded="false">Show all</button>
       </section>
-      <h3>Activity</h3>
-      <ol id="log"></ol>
+      <section id="usage">
+        <h3>Last 5 minutes <span id="usage-time"></span></h3>
+        <div id="charts" role="group" tabindex="0" aria-label="Resource use. Arrow keys step through time"></div>
+      </section>
+      <section id="activity">
+        <h3>Activity</h3>
+        <ol id="log"></ol>
+      </section>
+      <p id="detail-message" hidden></p>
     </aside>
   </div>
 </body>

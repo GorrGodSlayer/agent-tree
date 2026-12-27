@@ -15,6 +15,7 @@ from agenttree.proxy import proxy_handler
 from agenttree.questions import ask_settings
 from agenttree.recorder import Recorder
 from agenttree.reporter import Refused, Reporter
+from agenttree.resources import ResourceMonitor
 from agenttree.settings import (
     DEFAULT_PORT,
     DEFAULT_PROXY_PORT,
@@ -71,6 +72,11 @@ def build_parser():
         help="also read this Claude folder, besides ~/.claude",
     )
     shared.add_argument(
+        "--gpu",
+        action=argparse.BooleanOptionalAction,
+        help="read how busy the GPU is (default: on); reading it can keep a laptop's GPU awake",
+    )
+    shared.add_argument(
         "--autostart",
         action="store_true",
         help="run in the background, now and after every restart",
@@ -107,6 +113,7 @@ def apply_options(settings, args):
         "name": args.name,
         "hours": args.hours,
         "model_servers": args.model_server,
+        "gpu": args.gpu,
     }
     if args.claude_dir:
         options["claude_dirs"] = [os.path.abspath(folder) for folder in args.claude_dir]
@@ -155,6 +162,7 @@ def build_machine(settings):
         ClaudeSource(list(dict.fromkeys(folders)), settings["hours"]),
         Probe(extra=[*recorded_urls, *settings["model_servers"]]),
         Recorder(),
+        ResourceMonitor(gpu=settings["gpu"]),
         recorded_urls,
         settings["hours"],
     )
@@ -177,6 +185,7 @@ def run(settings, store):
         host = Host(machine, settings["key"], store)
         start_server(address, settings["port"], web_handler(host))
     threading.Thread(target=machine.probe.run, daemon=True).start()
+    machine.resources.start()
 
     if settings["role"] == "report":
         Reporter(machine, settings["report_to"], settings["report_key"]).run()

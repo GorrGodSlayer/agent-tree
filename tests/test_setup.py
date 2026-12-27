@@ -68,9 +68,9 @@ class SetupTest(TestCase):
 
     def test_options_are_remembered_and_can_be_undone(self):
         proxies = ["--proxy", "--proxy", "1235=http://127.0.0.1:1234"]
-        self.start("host", "--port", "9000", "--local-only", "--hours", "3", *proxies)
+        self.start("host", "--port", "9000", "--local-only", "--hours", "3", "--no-gpu", *proxies)
         settings, mode = self.start("host", "--no-local-only", "--proxy", "off", "--autostart")
-        self.assert_settings(settings, port=9000, hours=3, local_only=False, proxy={})
+        self.assert_settings(settings, port=9000, hours=3, local_only=False, proxy={}, gpu=False)
         self.assertEqual(mode, "background")
 
     def test_each_folder_is_its_own_instance(self):

@@ -5,14 +5,19 @@ import time
 
 from agenttree.models import model_tree
 
+RESOURCE_HISTORY = "machine"
+
 
 class Machine:
-    def __init__(self, machine_id, name, claude, probe, recorder, recorded_urls=(), hours=12):
+    def __init__(
+        self, machine_id, name, claude, probe, recorder, resources, recorded_urls=(), hours=12
+    ):
         self.id = machine_id
         self.name = name
         self.claude = claude
         self.probe = probe
         self.recorder = recorder
+        self.resources = resources
         self.recorded_urls = set(recorded_urls)
         self.hours = hours
         self.lock = threading.Lock()
@@ -35,11 +40,15 @@ class Machine:
             "name": self.name,
             "os": sys.platform,
             "now": now,
+            "resources": self.resources.latest(),
             "claude": self.claude.snapshot(now),
             "models": model_tree(self.probe.found, conversations, self.recorded_urls),
         }
 
     def events(self, node_id):
+        """An agent's activity log, or this machine's resource history for the id "machine"."""
+        if node_id == RESOURCE_HISTORY:
+            return self.resources.recent()
         self.snapshot()
         with self.lock:
             events = self.recorder.events(node_id)

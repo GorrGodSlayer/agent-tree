@@ -28,6 +28,11 @@ def equal(a, b):
     return hmac.compare_digest(str(a).encode(), str(b).encode())
 
 
+def is_sample(value):
+    """Check a resource sample. It is missing in reports from machines that have none yet."""
+    return value is None or (isinstance(value, dict) and isinstance(value.get("gpus"), list))
+
+
 def read_report(body):
     try:
         report = json.loads(gzip.decompress(body))
@@ -38,6 +43,7 @@ def read_report(body):
             and isinstance(report["claude"], list)
             and isinstance(report["models"], list)
             and isinstance(report["events"], dict)
+            and is_sample(report.get("resources"))
         )
     except (ValueError, KeyError, TypeError, OSError, EOFError):
         valid = False
@@ -132,6 +138,7 @@ class Host:
             "online": False,
             "silent": time.time() - info["seen"],
             "now": time.time(),
+            "resources": None,
             "claude": [],
             "models": [],
         }
@@ -141,6 +148,7 @@ class Host:
             entry["online"] = True
             # Advance the machine's own clock by the age of its report.
             entry["now"] = report["now"] + now - latest["received"]
+            entry["resources"] = report.get("resources")
             entry["claude"] = report["claude"]
             entry["models"] = report["models"]
         return entry

@@ -15,6 +15,8 @@ WEB_FOLDER = os.path.join(os.path.dirname(os.path.abspath(__file__)), "web")
 FILES = {
     "/": ("index.html", "text/html"),
     "/app.js": ("app.js", "text/javascript"),
+    "/common.js": ("common.js", "text/javascript"),
+    "/usage.js": ("usage.js", "text/javascript"),
     "/style.css": ("style.css", "text/css"),
 }
 MAX_BODY = 8_000_000

@@ -1,9 +1,9 @@
 # Agent Tree
 
 Agent Tree shows what the coding agents on your computers are doing, on one web page. It finds Claude Code sessions, their
-subagents, and models running in Ollama, LM Studio, llama.cpp or vLLM.
+subagents, and models running in Ollama, LM Studio, llama.cpp or vLLM. It also shows how busy each machine is.
 
-![The tree with three machines, their Claude Code sessions and a local model](docs/screenshot.jpg)
+![The tree with three machines, their resource use, Claude Code sessions and a local model](docs/screenshot.jpg)
 
 One machine is the host and serves the page. The others report to it. For each agent you see the current action, plan step,
 model, tokens written and elapsed time. Agents that are waiting for your answer are marked "Needs you", and selecting an
@@ -55,6 +55,7 @@ You can also edit `~/.agent-tree/settings.json` and restart.
 | `--proxy PORT=URL` | `proxy` | Record conversations with a local model, see below |
 | `--model-server URL` | `model_servers` | Also look for loaded models at this address |
 | `--claude-dir FOLDER` | `claude_dirs` | Also read this Claude folder, besides `~/.claude` |
+| `--no-gpu` | `gpu` | Don't read GPU use, see below. Undo with `--gpu` |
 | `--autostart` | | Run in the background, now and after every restart |
 
 To run several copies on one machine, give each its own settings folder with `--home FOLDER`.
@@ -79,6 +80,22 @@ use `--proxy off` to stop.
 
 Requests and replies are passed on unchanged. A conversation is named after its first line, or after the `X-Agent-Name` header
 if the agent sends one.
+
+## Resources
+
+Each machine shows its CPU, memory and GPU use, updated every few seconds. Values of 90% and above are highlighted. Select a
+machine to see its last 5 minutes. Move along the charts, or use the arrow keys, to read earlier values.
+
+| | CPU and memory | GPU use | GPU memory |
+| --- | --- | --- | --- |
+| Windows | Yes | NVIDIA | NVIDIA |
+| Linux | Yes | NVIDIA, AMD | NVIDIA, AMD |
+| macOS | Yes | Yes | Shared with the machine's memory |
+
+NVIDIA cards are read with `nvidia-smi`, which comes with the driver. AMD cards need the `amdgpu` driver. Values that can't be
+read are left out. With several GPUs, the tree shows them combined and the charts show each one.
+
+Reading the GPU all the time can keep a laptop's graphics card from sleeping. If battery life matters, use `--no-gpu`.
 
 ## Security
 
@@ -125,6 +142,7 @@ Run the tests with `python -m unittest discover tests`. The code is in `agenttre
 
 - `transcript.py` and `claude.py` read Claude Code's sessions
 - `models.py`, `recorder.py` and `proxy.py` handle local models
+- `resources.py` measures CPU, memory and GPU use
 - `host.py`, `reporter.py` and `web.py` connect the machines and serve the page in `web/`
 - `cli.py`, `questions.py`, `settings.py` and `autostart.py` handle starting and setup
 
