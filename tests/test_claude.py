@@ -1,5 +1,7 @@
 import json
 import os
+import subprocess
+import sys
 import unittest
 
 from agenttree.claude import ClaudeSource
@@ -16,6 +18,14 @@ from support import (
 )
 
 UNUSED_PID = 2**22 + 12345
+
+
+def own_start_time():
+    """The start time that Claude Code would write for this process on Linux."""
+    if not os.path.exists("/proc/self/stat"):
+        return None
+    with open("/proc/self/stat") as file:
+        return file.read().rsplit(")", 1)[1].split()[19]
 
 
 class ClaudeTest(TestCase):
@@ -46,6 +56,7 @@ class ClaudeTest(TestCase):
             "name": "My task",
             "startedAt": NOW * 1000,
             "cwd": "/work",
+            "procStart": own_start_time(),
             **extra,
         }
         with open(os.path.join(self.folder, "sessions", f"{session['pid']}.json"), "w") as file:
@@ -158,10 +169,12 @@ class ClaudeTest(TestCase):
         self.open_session(pid=UNUSED_PID)
         self.assertEqual(self.session()["status"], "ended")
 
-    @unittest.skipUnless(os.name == "nt", "compares Windows process times")
+    @unittest.skipIf(sys.platform == "darwin", "macOS does not reveal process start times")
     def test_session_with_a_reused_pid_is_closed(self):
+        other = subprocess.Popen([sys.executable, "-c", "input()"], stdin=subprocess.PIPE)
+        self.addCleanup(other.communicate)
         self.write("s1.jsonl", [user_row("Go", 60)])
-        self.open_session(procStart="1")
+        self.open_session(pid=other.pid, procStart="1")
         self.assertEqual(self.session()["status"], "ended")
 
     def test_old_session_in_a_new_file_is_not_listed(self):
