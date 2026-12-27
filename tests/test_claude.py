@@ -171,7 +171,8 @@ class ClaudeTest(TestCase):
 
     @unittest.skipIf(sys.platform == "darwin", "macOS does not reveal process start times")
     def test_session_with_a_reused_pid_is_closed(self):
-        other = subprocess.Popen([sys.executable, "-c", "input()"], stdin=subprocess.PIPE)
+        wait = "import sys; sys.stdin.read()"
+        other = subprocess.Popen([sys.executable, "-c", wait], stdin=subprocess.PIPE)
         self.addCleanup(other.communicate)
         self.write("s1.jsonl", [user_row("Go", 60)])
         self.open_session(pid=other.pid, procStart="1")

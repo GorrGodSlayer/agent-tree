@@ -61,7 +61,9 @@ class ClaudeSource:
         self.transcripts = {
             path: transcript for path, transcript in self.transcripts.items() if path in self.used
         }
-        nodes.sort(key=lambda node: node["started"] or node["last"] or 0, reverse=True)
+        nodes.sort(
+            key=lambda node: (node["started"] or node["last"] or 0, node["id"]), reverse=True
+        )
         return nodes
 
     def events(self, node_id):
@@ -198,7 +200,9 @@ class ClaudeSource:
                 parents[agent_id] = details.get("parentAgentId")
 
         top_level = []
-        for agent_id, node in sorted(nodes.items(), key=lambda item: item[1]["started"] or 0):
+        # The id keeps the order fixed for agents that started together.
+        for agent_id in sorted(nodes, key=lambda key: (nodes[key]["started"] or 0, key)):
+            node = nodes[agent_id]
             parent = nodes.get(parents[agent_id])
             siblings = parent["children"] if parent else top_level
             siblings.append(node)
